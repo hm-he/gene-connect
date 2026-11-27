@@ -1,0 +1,91 @@
+{
+  "connectomes": {
+    "herm": {
+      "label": "Adult hermaphrodite (Cook et al. 2019)",
+      "cells": 280,
+      "chemical": 3563,
+      "electrical": 1162
+    },
+    "male": {
+      "label": "Adult male (Cook et al. 2019)",
+      "cells": 598,
+      "chemical": 5305,
+      "electrical": 1970
+    }
+  },
+  "expression": {
+    "default": "l4_t2",
+    "datasets": {
+      "l4_t1": {
+        "label": "Threshold 1 (most permissive)",
+        "file": "expression_t1.json",
+        "group": "CeNGEN L4 hermaphrodite (Taylor et al. 2021)"
+      },
+      "l4_t2": {
+        "label": "Threshold 2 (medium, recommended)",
+        "file": "expression_t2.json",
+        "group": "CeNGEN L4 hermaphrodite (Taylor et al. 2021)"
+      },
+      "l4_t3": {
+        "label": "Threshold 3 (more conservative)",
+        "file": "expression_t3.json",
+        "group": "CeNGEN L4 hermaphrodite (Taylor et al. 2021)"
+      },
+      "l4_t4": {
+        "label": "Threshold 4 (most stringent)",
+        "file": "expression_t4.json",
+        "group": "CeNGEN L4 hermaphrodite (Taylor et al. 2021)"
+      },
+      "adult_herm": {
+        "label": "Adult hermaphrodite (expressed in \u22651% of cells)",
+        "file": "expression_adult_herm.json",
+        "group": "CeNGEN adult integrated atlas (2025)",
+        "alias": {
+          "VD_DD": [
+            "VD",
+            "DD"
+          ],
+          "IL1": [
+            "IL1_DV",
+            "IL1_LR"
+          ],
+          "SDQ": [
+            "SDQL",
+            "SDQR"
+          ],
+          "ALN": [
+            "ALN_PLN"
+          ],
+          "PLN": [
+            "ALN_PLN"
+          ]
+        }
+      },
+      "adult_male": {
+        "label": "Adult male (expressed in \u22651% of cells)",
+        "file": "expression_adult_male.json",
+        "group": "CeNGEN adult integrated atlas (2025)",
+        "alias": {
+          "VD_DD": [
+            "VD",
+            "DD"
+          ],
+          "IL1": [
+            "IL1_DV",
+            "IL1_LR"
+          ],
+          "SDQ": [
+            "SDQL",
+            "SDQR"
+          ],
+          "ALN": [
+            "ALN_PLN"
+          ],
+          "PLN": [
+            "ALN_PLN"
+          ]
+        }
+      }
+    }
+  }
+}

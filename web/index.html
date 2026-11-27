@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gene Navigator — C. elegans connected-neuron gene finder</title>
+<meta name="description" content="Find connected C. elegans neuron pairs by gene expression. Search the Cook et al. 2019 connectome against CeNGEN single-cell expression atlases (L4 and adult).">
+<meta name="theme-color" content="#0e7490">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gene Navigator">
+<meta property="og:title" content="Gene Navigator — C. elegans connected-neuron gene finder">
+<meta property="og:description" content="Enter genes for two neurons and find every connected pair that expresses them, across the Cook et al. connectome and CeNGEN expression atlases.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Gene Navigator — C. elegans connected-neuron gene finder">
+<meta name="twitter:description" content="Find connected C. elegans neuron pairs by gene expression.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Gene Navigator</h1>
+  <p class="tagline">Find connected <em>C. elegans</em> neuron pairs by gene expression</p>
+</header>
+
+<main>
+  <section class="panel controls">
+    <div class="control">
+      <label for="connectome">Connectome dataset</label>
+      <select id="connectome"></select>
+    </div>
+    <div class="control">
+      <label for="threshold">Expression dataset</label>
+      <select id="threshold"></select>
+    </div><div class="control">
+      <label for="syntype">Synapse type</label>
+      <select id="syntype">
+        <option value="both" selected>Chemical + electrical</option>
+        <option value="c">Chemical only</option>
+        <option value="e">Electrical (gap junction) only</option>
+      </select>
+    </div>
+    <div class="control">
+      <label for="minweight">Min. synapse weight</label>
+      <select id="minweight">
+        <option value="1">≥ 1 (all connections)</option>
+        <option value="3" selected>≥ 3 (Cook et al. standard)</option>
+        <option value="5">≥ 5 (strong only)</option>
+      </select>
+    </div>
+    <div class="control checkbox">
+      <label><input type="checkbox" id="bothdirs"> Search both directions</label>
+    </div>
+  </section>
+
+  <section class="geneboxes">
+    <div class="panel genebox" id="box1">
+      <h2>Neuron 1 genes <span class="dir-hint">(presynaptic / source)</span></h2>
+      <div class="chips" data-box="0"></div>
+      <div class="inputwrap">
+        <input type="text" id="gene-input-0" placeholder="Type a gene name" autocomplete="off" spellcheck="false"
+          aria-label="Neuron 1 gene search" role="combobox" aria-expanded="false" aria-controls="sugg-0" aria-autocomplete="list">
+        <div class="suggestions hidden" id="sugg-0" role="listbox" aria-label="Neuron 1 gene suggestions"></div>
+      </div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="panel genebox" id="box2">
+      <h2>Neuron 2 genes <span class="dir-hint">(postsynaptic / target)</span></h2>
+      <div class="chips" data-box="1"></div>
+      <div class="inputwrap">
+        <input type="text" id="gene-input-1" placeholder="Type a gene name" autocomplete="off" spellcheck="false"
+          aria-label="Neuron 2 gene search" role="combobox" aria-expanded="false" aria-controls="sugg-1" aria-autocomplete="list">
+        <div class="suggestions hidden" id="sugg-1" role="listbox" aria-label="Neuron 2 gene suggestions"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="actions">
+    <button id="search" class="primary" disabled>Find connected neurons</button>
+    <button id="clear" class="ghost">Clear</button>
+    <span id="status" class="status" role="status" aria-live="polite"></span>
+  </div>
+  <p class="hint">You can fill just one box to list every connected partner of neurons expressing those genes. The first search loads a few MB of data; later searches are instant.</p>
+  <div id="error" class="error hidden" role="alert"></div>
+
+  <section id="results" class="hidden">
+    <div class="panel">
+      <div class="results-head">
+        <div id="summary"></div>
+        <div class="results-actions">
+          <button id="copylink" class="ghost small">Copy link</button>
+          <button id="export" class="ghost small">Download CSV</button>
+        </div>
+      </div>
+      <div id="warnings"></div>
+      <div class="tablewrap">
+        <table id="resulttable">
+          <thead>
+            <tr>
+              <th data-sort="n1" aria-sort="none"><button type="button" class="th-sort">Neuron 1<span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th class="genes-col"><span class="th-inner">Genes expressed<button type="button" class="gf-btn" data-side="0" aria-haspopup="true" aria-expanded="false" aria-label="Filter Neuron 1 genes" title="Filter genes"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.8 5.6V13l-2.4 1.2V8.6z" fill="currentColor"/></svg></button></span></th>
+              <th data-sort="conn" class="conn-col" aria-sort="descending"><button type="button" class="th-sort">Connection<span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th data-sort="n2" aria-sort="none"><button type="button" class="th-sort">Neuron 2<span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th class="genes-col"><span class="th-inner">Genes expressed<button type="button" class="gf-btn" data-side="1" aria-haspopup="true" aria-expanded="false" aria-label="Filter Neuron 2 genes" title="Filter genes"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.8 5.6V13l-2.4 1.2V8.6z" fill="currentColor"/></svg></button></span></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes">
+    <h3>Data &amp; caveats</h3>
+    <ul>
+      <li><b>Connectome:</b> whole-animal connectomes of the adult hermaphrodite and adult male
+        (<a href="https://www.nature.com/articles/s41586-019-1352-7" target="_blank" rel="noopener">Cook et al., Nature 2019</a>,
+        SI5 adjacency matrices, corrected July 2020, via <a href="https://wormwiring.org" target="_blank" rel="noopener">WormWiring</a>).
+        Weights are EM serial-section counts; gap-junction (electrical) connections are undirected.</li>
+      <li><b>Expression (L4):</b> CeNGEN single-cell atlas of the L4 hermaphrodite nervous system
+        (<a href="https://www.cell.com/cell/fulltext/S0092-8674(21)00861-3" target="_blank" rel="noopener">Taylor et al., Cell 2021</a>,
+        <a href="https://www.cengen.org" target="_blank" rel="noopener">cengen.org</a>), thresholds 1 (permissive) to 4 (stringent).
+        Threshold 2 is the community standard.</li>
+      <li><b>Expression (adult):</b> CeNGEN adult integrated reference atlases for hermaphrodite and male
+        (<a href="https://www.cengen.org" target="_blank" rel="noopener">cengen.org</a> reference data, 2025).
+        A gene counts as expressed when detected in ≥1% of cells of that neuron class (CeNGEN publishes no
+        official threshold calls for the adult atlas). The adult male atlas covers male-specific neurons
+        (CEM, MCM, rays, spicule neurons, …) that have no L4 data; a few ray subtypes CeNGEN could not
+        resolve confidently are pooled and marked “?”.</li>
+      <li><b>Neuron info &amp; roles:</b> hover a neuron name for its description from
+        <a href="https://www.wormatlas.org/neurons/IndividualNeurons/frameset.html" target="_blank" rel="noopener">WormAtlas</a>;
+        click the name to open its WormAtlas page. Role badges (sensory neuron / interneuron / motor neuron) come from the
+        Cook et al. SI5 neuron table, with WormAtlas classifications for male-specific neurons.</li>
+      <li>Expression is measured per neuron <i>class</i>; all cells of a class (e.g. ADEL/ADER) share the same expression profile.</li>
+      <li>AWC<sup>ON</sup>/AWC<sup>OFF</sup> expression is assigned to both AWCL and AWCR, because connectome data do not record the left/right AWC asymmetry.</li>
+    </ul>
+    <p class="license-note"><b>Data &amp; licensing:</b> connectome data are from Cook et al. (2019) via
+      <a href="https://wormwiring.org" target="_blank" rel="noopener">WormWiring</a>; expression data from
+      <a href="https://www.cengen.org" target="_blank" rel="noopener">CeNGEN</a> (Taylor et al. 2021; adult atlas 2025);
+      neuron descriptions from <a href="https://www.wormatlas.org" target="_blank" rel="noopener">WormAtlas</a>.
+      These datasets remain the property of their original authors and are used here with attribution — please consult
+      each source for its reuse terms and cite them in any publication. The site code is released under the MIT License (see LICENSE).</p>
+  </section>
+</main>
+
+<footer>
+  Gene Navigator · built for the worm community · data: Cook et al. 2019 / CeNGEN (Taylor et al. 2021; adult atlas 2025) / WormAtlas · code: MIT
+</footer>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="arrowF" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0e7490"></path>
+    </marker>
+    <marker id="arrowE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 0 2 L 10 2 M 0 5 L 10 5 M 0 8 L 10 8" stroke="#b45309" stroke-width="1.6"></path>
+    </marker>
+  </defs>
+</svg>
+
+<div id="tooltip" class="tooltip hidden"></div>
+<div id="genefilter" class="gene-filter hidden" role="dialog" aria-label="Filter genes by expression"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
