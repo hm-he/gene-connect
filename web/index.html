@@ -97,11 +97,11 @@
         <table id="resulttable">
           <thead>
             <tr>
-              <th data-sort="n1" aria-sort="none"><button type="button" class="th-sort">Neuron 1<span class="sort-ind" aria-hidden="true"></span></button></th>
-              <th class="genes-col"><span class="th-inner">Genes expressed<button type="button" class="gf-btn" data-side="0" aria-haspopup="true" aria-expanded="false" aria-label="Filter Neuron 1 genes" title="Filter genes"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.8 5.6V13l-2.4 1.2V8.6z" fill="currentColor"/></svg></button></span></th>
+              <th data-sort="n1" aria-sort="none"><span class="th-inner"><button type="button" class="th-sort">Neuron 1<span class="sort-ind" aria-hidden="true"></span></button><button type="button" class="gf-btn" data-kind="neuron" data-side="0" aria-haspopup="true" aria-expanded="false" aria-label="Filter Neuron 1 neurons and roles" title="Filter neurons by name or role"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.8 5.6V13l-2.4 1.2V8.6z" fill="currentColor"/></svg></button></span></th>
+              <th class="genes-col"><span class="th-inner">Genes expressed<button type="button" class="gf-btn" data-kind="gene" data-side="0" aria-haspopup="true" aria-expanded="false" aria-label="Filter Neuron 1 genes" title="Filter genes"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.8 5.6V13l-2.4 1.2V8.6z" fill="currentColor"/></svg></button></span></th>
               <th data-sort="conn" class="conn-col" aria-sort="descending"><button type="button" class="th-sort">Connection<span class="sort-ind" aria-hidden="true"></span></button></th>
-              <th data-sort="n2" aria-sort="none"><button type="button" class="th-sort">Neuron 2<span class="sort-ind" aria-hidden="true"></span></button></th>
-              <th class="genes-col"><span class="th-inner">Genes expressed<button type="button" class="gf-btn" data-side="1" aria-haspopup="true" aria-expanded="false" aria-label="Filter Neuron 2 genes" title="Filter genes"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.8 5.6V13l-2.4 1.2V8.6z" fill="currentColor"/></svg></button></span></th>
+              <th data-sort="n2" aria-sort="none"><span class="th-inner"><button type="button" class="th-sort">Neuron 2<span class="sort-ind" aria-hidden="true"></span></button><button type="button" class="gf-btn" data-kind="neuron" data-side="1" aria-haspopup="true" aria-expanded="false" aria-label="Filter Neuron 2 neurons and roles" title="Filter neurons by name or role"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.8 5.6V13l-2.4 1.2V8.6z" fill="currentColor"/></svg></button></span></th>
+              <th class="genes-col"><span class="th-inner">Genes expressed<button type="button" class="gf-btn" data-kind="gene" data-side="1" aria-haspopup="true" aria-expanded="false" aria-label="Filter Neuron 2 genes" title="Filter genes"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.8 5.6V13l-2.4 1.2V8.6z" fill="currentColor"/></svg></button></span></th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -159,7 +159,7 @@
 </svg>
 
 <div id="tooltip" class="tooltip hidden"></div>
-<div id="genefilter" class="gene-filter hidden" role="dialog" aria-label="Filter genes by expression"></div>
+<div id="colfilter" class="col-filter hidden" role="dialog" aria-label="Filter results column"></div>
 
 <script src="app.js"></script>
 </body>

@@ -315,8 +315,8 @@ footer {
 .license-note { margin-top: 0.8rem; font-size: 0.82rem; }
 .license-note a { color: var(--accent-dark); }
 
-/* --- gene column filter --- */
-.genes-col .th-inner { display: inline-flex; align-items: center; gap: 0.3rem; }
+/* --- column filters (genes + neurons) --- */
+.th-inner { display: inline-flex; align-items: center; gap: 0.3rem; }
 .gf-btn {
   background: none;
   border: none;
@@ -333,7 +333,7 @@ footer {
 .gf-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .gf-btn:disabled { opacity: 0.35; cursor: default; }
 .gf-btn.on { color: var(--accent); }
-.gene-filter {
+.col-filter {
   position: fixed;
   z-index: 90;
   min-width: 200px;
@@ -345,9 +345,35 @@ footer {
   padding: 0.6rem 0.7rem;
   font-size: 0.85rem;
 }
-.gene-filter .gf-head { font-weight: 600; color: var(--ink); margin-bottom: 0.4rem; }
-.gene-filter .gf-actions { display: flex; gap: 0.6rem; margin-bottom: 0.4rem; }
-.gene-filter .gf-actions button {
+.col-filter .gf-head { font-weight: 600; color: var(--ink); margin-bottom: 0.4rem; }
+.col-filter .gf-mode { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; margin-bottom: 0.45rem; font-size: 0.8rem; color: var(--muted); }
+.col-filter .gf-mode label { display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer; }
+.col-filter .gf-mode input { margin: 0; }
+.col-filter .gf-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.7rem;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+.col-filter .gf-roles-label { font-weight: 600; color: var(--ink); font-size: 0.8rem; margin-right: 0.1rem; }
+.gf-role { display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer; font-size: 0.8rem; }
+.gf-role input { margin: 0; }
+.gf-role .role { margin-left: 0; cursor: pointer; }
+.gf-role .gf-count { color: var(--muted); font-size: 0.72rem; }
+.col-filter .gf-search {
+  width: 100%;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  margin-bottom: 0.4rem;
+}
+.col-filter .gf-search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.col-filter .gf-actions { display: flex; gap: 0.6rem; margin-bottom: 0.4rem; }
+.col-filter .gf-actions button {
   background: none;
   border: none;
   padding: 0;
@@ -356,12 +382,14 @@ footer {
   font-size: 0.8rem;
   text-decoration: underline;
 }
-.gene-filter .gf-list { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.1rem; }
+.col-filter .gf-list { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.1rem; }
 .gf-item { display: flex; align-items: center; gap: 0.45rem; cursor: pointer; padding: 0.15rem 0.2rem; border-radius: 4px; }
 .gf-item:hover { background: var(--accent-soft); }
 .gf-item input { margin: 0; }
 .gf-item .gf-name { font-style: italic; flex: 1; }
+.gf-item.neuron .gf-name { font-style: normal; }
 .gf-item .gf-count { color: var(--muted); font-size: 0.75rem; }
+.col-filter .gf-empty { color: var(--muted); padding: 0.3rem 0.2rem; }
 
 @media (max-width: 800px) {
   .geneboxes { grid-template-columns: 1fr; }

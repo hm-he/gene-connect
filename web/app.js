@@ -1,6 +1,8 @@
 /* Gene Connect — client-side search over C. elegans connectome + CeNGEN expression. */
 "use strict";
 
+const ALL_ROLES = ["sensory", "inter", "motor", "other"];  // display order
+
 const state = {
   genes: null,          // sorted gene names (autocomplete + validation)
   geneSet: null,
@@ -12,8 +14,12 @@ const state = {
   connKey: null,
   picks: [[], []],      // selected genes per neuron box
   results: [],
-  viewResults: [],      // results after the gene filter, as shown/exported
-  geneFilter: [new Set(), new Set()],  // checked genes per side
+  viewResults: [],      // results after the column filters, as shown/exported
+  geneFilter: [new Set(), new Set()],    // checked genes per side
+  geneMode: ["any", "any"],              // "any" = ≥1 ticked gene, "all" = every ticked gene
+  neuronFilter: [new Set(), new Set()],  // checked neuron names per side
+  neuronOptions: [[], []],               // distinct neuron names per side, sorted
+  roleFilter: [new Set(ALL_ROLES), new Set(ALL_ROLES)],  // checked roles per side
   sortKey: "conn",
   sortDir: -1,
 };
@@ -276,11 +282,22 @@ function waClass(cell) {
 
 const ROLE_LABEL = { sensory: "sensory neuron", inter: "interneuron", motor: "motor neuron", other: "other" };
 
+function rolesOf(cell) {
+  // A neuron may carry several roles (WormAtlas). Accepts the current list form
+  // {r:[...]} and the legacy single-string form {r:"..."}; unclassified -> other.
+  const role = (state.conn.roleOf || {})[cell];
+  const raw = role ? (Array.isArray(role.r) ? role.r : (role.r ? [role.r] : [])) : [];
+  const set = new Set(raw.length ? raw : ["other"]);
+  return ALL_ROLES.filter((r) => set.has(r));
+}
+
 function roleBadge(cell) {
   const role = (state.conn.roleOf || {})[cell];
-  if (!role) return "";
-  const label = ROLE_LABEL[role.r] || role.r;
-  return `<span class="role ${escapeHTML(role.r)}" title="${escapeHTML(role.d || label)}">${escapeHTML(label)}</span>`;
+  const detail = (role && role.d) || "";
+  return rolesOf(cell).map((r) => {
+    const label = ROLE_LABEL[r] || r;
+    return `<span class="role ${escapeHTML(r)}" title="${escapeHTML(detail || label)}">${escapeHTML(label)}</span>`;
+  }).join("");
 }
 
 function cellHTML(idx) {
@@ -479,7 +496,16 @@ function runSearchInner() {
 
   state.results = [...agg.values()];
   state.geneFilter = [new Set(state.picks[0]), new Set(state.picks[1])];
-  closeGeneFilter();
+  state.geneMode = ["any", "any"];
+  // neuron filter options: distinct cell names appearing in each column, with all ticked
+  state.neuronOptions = [0, 1].map((side) => {
+    const names = new Set();
+    for (const r of state.results) names.add(state.conn.cells[side === 0 ? r.a : r.b]);
+    return [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  });
+  state.neuronFilter = state.neuronOptions.map((names) => new Set(names));
+  state.roleFilter = [new Set(ALL_ROLES), new Set(ALL_ROLES)];
+  closeColFilter();
   renderResults(cls1, cls2);
 }
 
@@ -500,14 +526,23 @@ function renderResults(cls1, cls2, scroll = true) {
   const free1 = state.picks[0].length === 0;
   const free2 = state.picks[1].length === 0;
   const f0 = state.geneFilter[0], f1 = state.geneFilter[1];
+  const n0 = state.neuronFilter[0], n1 = state.neuronFilter[1];
+  const rf0 = state.roleFilter[0], rf1 = state.roleFilter[1];
 
-  // apply the per-column gene filter: keep rows expressing >=1 ticked gene per constrained side
+  // apply the per-column filters: keep rows whose neurons are ticked, whose
+  // roles intersect the side's selected roles, and whose expressed genes
+  // satisfy the side's match mode (any ticked / all ticked)
+  const genePass = (g, f, mode) => (mode === "all" ? f.size > 0 && g.length === f.size : g.length > 0);
+  const rolePass = (cell, rf) => rolesOf(cell).some((r) => rf.has(r));
   const res = [];
   for (const r of state.results) {
+    const na = state.conn.cells[r.a], nb = state.conn.cells[r.b];
+    if (!n0.has(na) || !n1.has(nb)) continue;
+    if (!rolePass(na, rf0) || !rolePass(nb, rf1)) continue;
     const gA = [...r.genesA].filter((g) => f0.has(g));
     const gB = [...r.genesB].filter((g) => f1.has(g));
-    if (!free1 && gA.length === 0) continue;
-    if (!free2 && gB.length === 0) continue;
+    if (!free1 && !genePass(gA, f0, state.geneMode[0])) continue;
+    if (!free2 && !genePass(gB, f1, state.geneMode[1])) continue;
     res.push({ a: r.a, b: r.b, chemFwd: r.chemFwd, chemRev: r.chemRev, elec: r.elec, gA, gB });
   }
   state.viewResults = res;
@@ -524,7 +559,9 @@ function renderResults(cls1, cls2, scroll = true) {
   updateSortIndicators();
   updateFilterButtons();
 
-  const filterActive = (!free1 && f0.size < state.picks[0].length) || (!free2 && f1.size < state.picks[1].length);
+  const filterActive = geneFilterActive(0) || geneFilterActive(1) ||
+    n0.size < state.neuronOptions[0].length || n1.size < state.neuronOptions[1].length ||
+    roleFilterActive(0) || roleFilterActive(1);
   const summary = $("#summary");
   const n1classes = cls1.size, n2classes = cls2.size;
   const side1 = free1 ? "Neuron 1: any connected neuron"
@@ -532,14 +569,14 @@ function renderResults(cls1, cls2, scroll = true) {
   const side2 = free2 ? "Neuron 2: any connected neuron"
     : `Neuron 2 genes matched ${n2classes} class${n2classes === 1 ? "" : "es"}`;
   const dsLabel = escapeHTML(state.meta.expression.datasets[state.exprDs].label);
-  const filterNote = filterActive ? ` · gene filter on (${state.results.length} pairs total)` : "";
+  const filterNote = filterActive ? ` · filters on (${state.results.length} pairs total)` : "";
   if (res.length) {
     summary.innerHTML = `<b>${res.length}</b> connected neuron pair${res.length === 1 ? "" : "s"} found` +
       `<span class="sub">${side1} · ${side2} · ` +
       `${escapeHTML(state.meta.connectomes[state.connKey].label)} · ${dsLabel}${filterNote}</span>`;
   } else if (filterActive && state.results.length) {
-    summary.innerHTML = `<b>No pairs match the selected genes</b>` +
-      `<span class="sub">${state.results.length} pair${state.results.length === 1 ? "" : "s"} available — tick more genes in the “Genes expressed” column filters.</span>`;
+    summary.innerHTML = `<b>No pairs match the selected filters</b>` +
+      `<span class="sub">${state.results.length} pair${state.results.length === 1 ? "" : "s"} available — tick more genes, neurons or roles in the column filters (funnel icons).</span>`;
   } else {
     summary.innerHTML = `<b>No connected pairs found</b>` +
       `<span class="sub">${side1} · ${side2} · ` +
@@ -588,58 +625,151 @@ function renderResults(cls1, cls2, scroll = true) {
   if (scroll) $("#results").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/* ---------------- gene column filter ---------------- */
+/* ---------------- column filters (genes + neurons, Excel-style) ---------------- */
 
-let gfSide = null;
+let colFilterCtx = null;  // {kind: "gene"|"neuron", side: 0|1} while the popup is open
+
+function geneFilterActive(side) {
+  const picks = state.picks[side];
+  if (!picks.length) return false;
+  // "all" mode restricts to co-expressing cells even when every gene is ticked
+  return state.geneFilter[side].size < picks.length || state.geneMode[side] === "all";
+}
+
+function roleFilterActive(side) {
+  return state.roleFilter[side].size < ALL_ROLES.length;
+}
 
 function updateFilterButtons() {
   document.querySelectorAll(".gf-btn").forEach((btn) => {
     const side = +btn.dataset.side;
-    const picks = state.picks[side];
-    btn.disabled = picks.length === 0;
-    btn.classList.toggle("on", picks.length > 0 && state.geneFilter[side].size < picks.length);
+    if (btn.dataset.kind === "gene") {
+      btn.disabled = state.picks[side].length === 0;
+      btn.classList.toggle("on", geneFilterActive(side));
+    } else {
+      const total = state.neuronOptions[side].length;
+      btn.disabled = total === 0;
+      const narrowed = total > 0 && state.neuronFilter[side].size < total;
+      btn.classList.toggle("on", narrowed || roleFilterActive(side));
+    }
   });
 }
 
-function buildGeneFilter(side) {
-  const pop = $("#genefilter");
-  const genes = state.picks[side];
-  const counts = {};
-  genes.forEach((g) => { counts[g] = 0; });
-  for (const r of state.results) {
-    const set = side === 0 ? r.genesA : r.genesB;
-    for (const g of set) if (g in counts) counts[g]++;
+function buildColFilter(kind, side) {
+  const pop = $("#colfilter");
+  const isGene = kind === "gene";
+  const checkedSet = isGene ? state.geneFilter[side] : state.neuronFilter[side];
+
+  // option list: every value appearing in this column of the full result set,
+  // with the number of pairs it appears in
+  const counts = new Map();
+  const roleCounts = new Map();
+  if (isGene) {
+    state.picks[side].forEach((g) => counts.set(g, 0));
+    for (const r of state.results) {
+      for (const g of (side === 0 ? r.genesA : r.genesB)) {
+        if (counts.has(g)) counts.set(g, counts.get(g) + 1);
+      }
+    }
+  } else {
+    for (const r of state.results) {
+      const name = state.conn.cells[side === 0 ? r.a : r.b];
+      counts.set(name, (counts.get(name) || 0) + 1);
+      for (const role of rolesOf(name)) roleCounts.set(role, (roleCounts.get(role) || 0) + 1);
+    }
   }
-  let html = `<div class="gf-head">Show genes — Neuron ${side + 1}</div>` +
-    `<div class="gf-actions"><button type="button" data-act="all">Select all</button>` +
+  const options = isGene ? state.picks[side] : state.neuronOptions[side];
+
+  pop.setAttribute("aria-label", `Filter Neuron ${side + 1} ${isGene ? "genes" : "neurons"}`);
+  let html = `<div class="gf-head">Show ${isGene ? "genes" : "neurons"} — Neuron ${side + 1}</div>`;
+  if (isGene) {
+    const mode = state.geneMode[side];
+    html += `<div class="gf-mode" role="radiogroup" aria-label="Gene match mode">` +
+      `<label title="Show neurons expressing at least one ticked gene (OR)"><input type="radio" name="gf-mode-${side}" value="any"${mode === "any" ? " checked" : ""}> Any ticked gene</label>` +
+      `<label title="Show only neurons expressing every ticked gene (AND)"><input type="radio" name="gf-mode-${side}" value="all"${mode === "all" ? " checked" : ""}> All ticked genes</label>` +
+      `</div>`;
+  }
+  if (!isGene) {
+    html += `<div class="gf-roles" role="group" aria-label="Filter by neuron role">` +
+      `<span class="gf-roles-label">Role</span>`;
+    for (const r of ALL_ROLES) {
+      const checked = state.roleFilter[side].has(r) ? " checked" : "";
+      html += `<label class="gf-role" title="Show neurons with this role">` +
+        `<input type="checkbox" data-role="${r}"${checked}>` +
+        `<span class="role ${r}">${escapeHTML(ROLE_LABEL[r] || r)}</span>` +
+        `<span class="gf-count">${roleCounts.get(r) || 0}</span></label>`;
+    }
+    html += `</div>`;
+    html += `<input type="text" class="gf-search" placeholder="Search neurons…" autocomplete="off" spellcheck="false" aria-label="Search neurons">`;
+  }
+  html += `<div class="gf-actions"><button type="button" data-act="all">Select all</button>` +
     `<button type="button" data-act="none">Clear</button></div><div class="gf-list">`;
-  for (const g of genes) {
-    const checked = state.geneFilter[side].has(g) ? " checked" : "";
-    html += `<label class="gf-item"><input type="checkbox" data-gene="${escapeHTML(g)}"${checked}>` +
-      `<span class="gf-name">${escapeHTML(g)}</span><span class="gf-count">${counts[g]}</span></label>`;
+  for (const value of options) {
+    const checked = checkedSet.has(value) ? " checked" : "";
+    html += `<label class="gf-item${isGene ? "" : " neuron"}"><input type="checkbox" data-value="${escapeHTML(value)}"${checked}>` +
+      `<span class="gf-name">${escapeHTML(value)}</span><span class="gf-count">${counts.get(value) || 0}</span></label>`;
   }
   html += "</div>";
+  if (!isGene) html += `<div class="gf-empty hidden">No neurons match your search.</div>`;
   pop.innerHTML = html;
+
   const rerender = () => renderResults(classGeneMap(state.picks[0]), classGeneMap(state.picks[1]), false);
-  pop.querySelectorAll("input[type=checkbox]").forEach((cb) => {
+  pop.querySelectorAll(`input[name="gf-mode-${side}"]`).forEach((radio) => {
+    radio.addEventListener("change", () => {
+      if (radio.checked) { state.geneMode[side] = radio.value; rerender(); }
+    });
+  });
+  const boxes = [...pop.querySelectorAll(".gf-list input[type=checkbox]")];
+  boxes.forEach((cb) => {
     cb.addEventListener("change", () => {
-      const g = cb.dataset.gene;
-      if (cb.checked) state.geneFilter[side].add(g); else state.geneFilter[side].delete(g);
+      if (cb.checked) checkedSet.add(cb.dataset.value); else checkedSet.delete(cb.dataset.value);
       rerender();
     });
   });
-  pop.querySelector("[data-act=all]").addEventListener("click", () => {
-    state.geneFilter[side] = new Set(genes); buildGeneFilter(side); rerender();
+  // role checkboxes (neuron popup only) filter independently of the neuron list
+  pop.querySelectorAll("input[data-role]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) state.roleFilter[side].add(cb.dataset.role);
+      else state.roleFilter[side].delete(cb.dataset.role);
+      rerender();
+    });
   });
-  pop.querySelector("[data-act=none]").addEventListener("click", () => {
-    state.geneFilter[side] = new Set(); buildGeneFilter(side); rerender();
+
+  // Select all / Clear act on the currently listed items (search-matched only when searching)
+  const allBtn = pop.querySelector("[data-act=all]");
+  const noneBtn = pop.querySelector("[data-act=none]");
+  const visibleBoxes = () => boxes.filter((cb) => !cb.closest(".gf-item").classList.contains("hidden"));
+  allBtn.addEventListener("click", () => {
+    visibleBoxes().forEach((cb) => { cb.checked = true; checkedSet.add(cb.dataset.value); });
+    rerender();
   });
+  noneBtn.addEventListener("click", () => {
+    visibleBoxes().forEach((cb) => { cb.checked = false; checkedSet.delete(cb.dataset.value); });
+    rerender();
+  });
+
+  const search = pop.querySelector(".gf-search");
+  if (search) {
+    const empty = pop.querySelector(".gf-empty");
+    search.addEventListener("input", () => {
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      boxes.forEach((cb) => {
+        const hit = !q || cb.dataset.value.toLowerCase().includes(q);
+        cb.closest(".gf-item").classList.toggle("hidden", !hit);
+        if (hit) shown++;
+      });
+      empty.classList.toggle("hidden", shown > 0);
+      allBtn.textContent = q ? "Select matches" : "Select all";
+      noneBtn.textContent = q ? "Clear matches" : "Clear";
+    });
+  }
 }
 
-function openGeneFilter(side, btn) {
-  gfSide = side;
-  buildGeneFilter(side);
-  const pop = $("#genefilter");
+function openColFilter(kind, side, btn) {
+  colFilterCtx = { kind, side };
+  buildColFilter(kind, side);
+  const pop = $("#colfilter");
   pop.classList.remove("hidden");
   const r = btn.getBoundingClientRect();
   const pw = pop.offsetWidth, ph = pop.offsetHeight;
@@ -649,12 +779,14 @@ function openGeneFilter(side, btn) {
   pop.style.left = `${left}px`;
   pop.style.top = `${top}px`;
   btn.setAttribute("aria-expanded", "true");
+  const search = pop.querySelector(".gf-search");
+  if (search) search.focus();
 }
 
-function closeGeneFilter() {
-  $("#genefilter").classList.add("hidden");
+function closeColFilter() {
+  $("#colfilter").classList.add("hidden");
   document.querySelectorAll(".gf-btn").forEach((b) => b.setAttribute("aria-expanded", "false"));
-  gfSide = null;
+  colFilterCtx = null;
 }
 
 function csvField(v) {
@@ -666,7 +798,7 @@ function csvField(v) {
 }
 
 function exportCSV() {
-  const role = (idx) => ((state.conn.roleOf || {})[state.conn.cells[idx]] || {}).d || "";
+  const role = (idx) => rolesOf(state.conn.cells[idx]).map((r) => ROLE_LABEL[r] || r).join("; ");
   const header = ["Neuron1", "Neuron1_class", "Neuron1_role", "Neuron1_genes", "Neuron2", "Neuron2_class", "Neuron2_role", "Neuron2_genes", "chemical_N1_to_N2", "chemical_N2_to_N1", "electrical"];
   const lines = [header.map(csvField).join(",")];
   for (const r of state.viewResults) {
@@ -756,29 +888,35 @@ async function boot() {
   $("#clear").addEventListener("click", () => {
     state.picks = [[], []];
     state.geneFilter = [new Set(), new Set()];
+    state.geneMode = ["any", "any"];
+    state.neuronFilter = [new Set(), new Set()];
+    state.neuronOptions = [[], []];
+    state.roleFilter = [new Set(ALL_ROLES), new Set(ALL_ROLES)];
     state.results = [];
     state.viewResults = [];
     renderChips(0); renderChips(1);
     updateSearchButton();
     updateFilterButtons();
-    closeGeneFilter();
+    closeColFilter();
     clearError();
     $("#results").classList.add("hidden");
     history.replaceState(null, "", location.pathname + location.search);
   });
   document.querySelectorAll(".gf-btn").forEach((btn) => {
     btn.addEventListener("click", (e) => {
-      e.stopPropagation();
+      e.stopPropagation();  // don't trigger the column's sort handler
       const side = +btn.dataset.side;
-      if (gfSide === side && !$("#genefilter").classList.contains("hidden")) { closeGeneFilter(); return; }
+      const kind = btn.dataset.kind;
+      if (colFilterCtx && colFilterCtx.kind === kind && colFilterCtx.side === side &&
+          !$("#colfilter").classList.contains("hidden")) { closeColFilter(); return; }
       document.querySelectorAll(".gf-btn").forEach((b) => b.setAttribute("aria-expanded", "false"));
-      openGeneFilter(side, btn);
+      openColFilter(kind, side, btn);
     });
   });
   document.addEventListener("click", (e) => {
-    if (!e.target.closest("#genefilter") && !e.target.closest(".gf-btn")) closeGeneFilter();
+    if (!e.target.closest("#colfilter") && !e.target.closest(".gf-btn")) closeColFilter();
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeGeneFilter(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeColFilter(); });
   document.querySelectorAll("th[data-sort]").forEach((th) => {
     th.addEventListener("click", () => {
       const k = th.dataset.sort;

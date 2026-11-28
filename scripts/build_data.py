@@ -46,6 +46,24 @@ ROLE_MAP = {
     "sex specific motor neurons": ("motor", "sex-specific motor neuron"),
 }
 
+# Coarse role keys, in display order. A neuron may carry several roles at once
+# (WormAtlas lists e.g. "Interneuron, motor neuron" or proprioceptive motor neurons).
+ROLE_ORDER = ["sensory", "inter", "motor", "other"]
+
+
+def parse_wa_roles(type_text):
+    """Extract the set of coarse roles mentioned in a WormAtlas 'Type' string.
+    Proprioceptive neurons are sensory; 'inter' matches interneuron."""
+    tl = type_text.lower()
+    found = set()
+    if "sensory" in tl or "propriocept" in tl:
+        found.add("sensory")
+    if "motor" in tl:
+        found.add("motor")
+    if "inter" in tl:
+        found.add("inter")
+    return found
+
 # classOf (L4 naming) -> adult-atlas class names, for renamed/merged classes
 ADULT_ALIAS = {
     "VD_DD": ["VD", "DD"],
@@ -145,8 +163,13 @@ def wa_class(cell, info):
 
 
 def build_roles(cells, info):
-    """cell -> {r: sensory|inter|motor|other, d: detail} for each connectome cell.
-    Primary source: Cook SI5 'neurons' sheet; fallback: WormAtlas type text."""
+    """cell -> {r: [roles in ROLE_ORDER], d: detail} for each connectome cell.
+
+    Roles are the union of the curated Cook SI5 'neurons' sheet classification
+    and every role mentioned in the WormAtlas 'Type' text, so neurons that
+    WormAtlas describes with more than one role (e.g. proprioceptive motor
+    neurons, interneuron + motor) carry all of them. The detail string prefers
+    the richer WormAtlas text and falls back to the Cook label."""
     sheet = pd.read_excel(XLSX, sheet_name="neurons")
     by_cell = {}
     for _, row in sheet.iterrows():
@@ -154,20 +177,17 @@ def build_roles(cells, info):
     roles = {}
     for cell in cells:
         func = by_cell.get(cell)
-        if func in ROLE_MAP:
-            r, d = ROLE_MAP[func]
-            roles[cell] = {"r": r, "d": d}
-            continue
+        cook_r, cook_d = ROLE_MAP.get(func, (None, None))
         t = (info.get(wa_class(cell, info)) or {}).get("type", "")
-        tl = t.lower()
-        if "sensory" in tl:
-            roles[cell] = {"r": "sensory", "d": t}
-        elif "motor" in tl:
-            roles[cell] = {"r": "motor", "d": t}
-        elif "inter" in tl:
-            roles[cell] = {"r": "inter", "d": t}
-        elif t:
-            roles[cell] = {"r": "other", "d": t}
+        rset = parse_wa_roles(t)
+        if cook_r:
+            rset.add(cook_r)
+        if not rset:
+            if not t:
+                continue  # no classification at all; the app treats this as "other"
+            rset.add("other")
+        ordered = [r for r in ROLE_ORDER if r in rset]
+        roles[cell] = {"r": ordered, "d": t or cook_d or ""}
     return roles
 
 

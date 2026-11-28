@@ -22,12 +22,21 @@ which connected neuron pairs express them, and how the two neurons are connected
 - **Autocomplete** — gene suggestions (with the number of expressing neuron classes)
   appear as you type; add multiple genes per neuron as chips.
 - **Results table** — for each connected pair:
-  - neuron names with **role badges** (sensory / interneuron / motor neuron),
+  - neuron names with **role badges** (sensory / interneuron / motor neuron); a
+    neuron can carry several badges when WormAtlas lists more than one role,
   - a **mini wiring diagram** (chemical arrows scaled by weight, dashed for the
     reverse direction, amber double-headed line for gap junctions) plus numeric
     badges (`chemical → w`, `← chemical w`, `electrical ⇄ w`),
   - which of your genes each neuron expresses,
   - sortable columns, exportable to CSV (includes role columns).
+- **Excel-style column filters** — funnel icons on the Neuron 1 / Neuron 2 and
+  "Genes expressed" columns open a checkbox list of that column's values (with pair
+  counts); only ticked values are shown. The neuron popups also have a **role filter**
+  (sensory / interneuron / motor / other) so you can keep only neurons of the chosen
+  roles, independently on each side. Neuron lists have a search box with
+  "Select matches / Clear matches". The gene filter matches **any** ticked gene (OR)
+  or **all** ticked genes (AND, to find co-expressing cells). Filters apply to the
+  table and to the CSV export.
 - **Neuron info tooltips** — hover a neuron name to see its description from
   WormAtlas; click the name to open its WormAtlas page in a new tab.
 - Optional **search both directions** for when pre/post assignment doesn't matter.
@@ -82,8 +91,10 @@ Processing notes:
   (`R1B_R4B_R7B?`, …). A handful (R1A, R2A, R3A, R6A, PCB, SPC, PVZ, DVE, DVF)
   are absent from the atlas and never match; non-neuronal cells (muscles,
   epithelia) have no expression data.
-- Role badges come from the Cook et al. SI5 `neurons` sheet (280 hermaphrodite
-  neurons); for male-specific neurons the WormAtlas neuron type is used.
+- Role badges combine the Cook et al. SI5 `neurons` sheet classification with every
+  role mentioned in the WormAtlas neuron type, so a neuron WormAtlas describes with
+  several roles (e.g. proprioceptive motor neurons, or interneuron + motor) shows all
+  of them. The hover tooltip and CSV give the full WormAtlas type text.
 
 ## Regenerating the JSON data
 
