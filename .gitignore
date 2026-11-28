@@ -1,5 +1,4 @@
 data/raw/
 *.pem
 *.der
-inx-10 inx-18 gene_navigator_herm_l4_t2.csv
 __pycache__/

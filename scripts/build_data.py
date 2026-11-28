@@ -1,4 +1,4 @@
-"""Build web-ready JSON data for Gene Navigator.
+"""Build web-ready JSON data for Gene Connect.
 
 Inputs (data/raw/):
   - si5_github.xlsx          Cook et al. 2019 SI5 connectome adjacency matrices

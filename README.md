@@ -1,8 +1,8 @@
-# Gene Navigator
+# Gene Connect
 
 Find connected *C. elegans* neuron pairs by gene expression.
 
-You give it genes for two neurons (e.g. **inx-10** and **inx-18**); it tells you
+You give it genes for two neurons; it tells you
 which connected neuron pairs express them, and how the two neurons are connected
 (chemical synapses and/or electrical gap junctions, with weights).
 
@@ -49,7 +49,7 @@ Copy the **contents of `web/`** (`index.html`, `style.css`, `app.js`, and the
 `data/` folder, ~16 MB total) to any static web space:
 
 - a folder on your lab/institute web server (all paths are relative, so it works
-  in a subfolder such as `yoursite.org/gene-navigator/`),
+  in a subfolder such as `yoursite.org/gene-connect/`),
 - GitHub Pages, Netlify, Vercel, etc.
 
 No server-side code, database, or build step is required.
@@ -105,7 +105,7 @@ MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 ## Project layout
 
 ```
-Gene Navigator/
+Gene Connect/
 ├── web/                      # the deployable static site
 │   ├── index.html
 │   ├── style.css

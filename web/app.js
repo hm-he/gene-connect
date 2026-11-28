@@ -1,4 +1,4 @@
-/* Gene Navigator — client-side search over C. elegans connectome + CeNGEN expression. */
+/* Gene Connect — client-side search over C. elegans connectome + CeNGEN expression. */
 "use strict";
 
 const state = {
@@ -680,7 +680,7 @@ function exportCSV() {
   const blob = new Blob([lines.join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `gene_navigator_${state.connKey}_${state.exprDs}.csv`;
+  a.download = `gene_connect_${state.connKey}_${state.exprDs}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
